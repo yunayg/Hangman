@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hangman Game</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0;
+            padding: 20px;
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 600px;
+            width: 100%;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+        }
+
+        .hangman-display {
+            font-family: 'Courier New', monospace;
+            font-size: 1.5em;
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin: 20px 0;
+            white-space: pre-line;
+            color: #333;
+            min-height: 200px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .word-display {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: #333;
+            margin: 30px 0;
+            letter-spacing: 10px;
+            font-family: 'Courier New', monospace;
+        }
+
+        .input-section {
+            margin: 30px 0;
+        }
+
+        input[type="text"] {
+            padding: 15px 20px;
+            font-size: 1.2em;
+            border: 2px solid #ddd;
+            border-radius: 10px;
+            width: 100px;
+            text-align: center;
+            margin-right: 15px;
+            text-transform: uppercase;
+        }
+
+        input[type="text"]:focus {
+            outline: none;
+            border-color: #667eea;
+        }
+
+        button {
+            padding: 15px 30px;
+            font-size: 1.1em;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: transform 0.2s;
+            margin: 5px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .game-info {
+            display: flex;
+            justify-content: space-between;
+            margin: 20px 0;
+            font-size: 1.2em;
+        }
+
+        .chances {
+            color: #e74c3c;
+            font-weight: bold;
+        }
+
+        .guessed-letters {
+            color: #666;
+        }
+
+        .message {
+            font-size: 1.3em;
+            margin: 20px 0;
+            padding: 15px;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+
+        .win {
+            background: #d4edda;
+            color: #155724;
+            border: 1px solid #c3e6cb;
+        }
+
+        .lose {
+            background: #f8d7da;
+            color: #721c24;
+            border: 1px solid #f5c6cb;
+        }
+
+        .new-game {
+            background: #28a745;
+            margin-top: 20px;
+        }
+
+        @media (max-width: 600px) {
+            .game-container {
+                padding: 20px;
+                margin: 10px;
+            }
+
+            h1 {
+                font-size: 2em;
+            }
+
+            .word-display {
+                font-size: 2em;
+                letter-spacing: 5px;
+            }
+
+            .hangman-display {
+                font-size: 1.2em;
+                min-height: 150px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🎯 Hangman Game</h1>
+
+        <div class="hangman-display" id="hangmanDisplay">
+            Welcome to Hangman!<br>
+            Guess the word letter by letter.<br>
+            You have 5 chances to win!
+        </div>
+
+        <div class="word-display" id="wordDisplay">_ _ _ _ _</div>
+
+        <div class="game-info">
+            <div class="chances">Chances left: <span id="chancesLeft">5</span></div>
+            <div class="guessed-letters">Guessed: <span id="guessedLetters">None</span></div>
+        </div>
+
+        <div class="input-section">
+            <input type="text" id="letterInput" maxlength="1" placeholder="?" autocomplete="off">
+            <button onclick="guessLetter()" id="guessButton">Guess Letter</button>
+        </div>
+
+        <div id="message"></div>
+
+        <button onclick="newGame()" class="new-game">New Game</button>
+    </div>
+
+    <script>
+        // Word bank for random selection
+        const words = [
+            'JAVASCRIPT', 'PYTHON', 'COMPUTER', 'HANGMAN', 'CODING', 'WEBSITE',
+            'INTERNET', 'KEYBOARD', 'MONITOR', 'PROGRAM', 'FUNCTION', 'VARIABLE',
+            'ALGORITHM', 'DATABASE', 'NETWORK', 'SOFTWARE', 'HARDWARE', 'BROWSER',
+            'DEVELOPER', 'FRAMEWORK', 'LIBRARY', 'DEBUGGING', 'FRONTEND', 'BACKEND'
+        ];
+
+        let currentWord = '';
+        let guessedWord = [];
+        let guessedLetters = [];
+        let chancesLeft = 5;
+        let gameOver = false;
+
+        // Hangman drawings for each wrong guess
+        const hangmanStages = [
+            "Welcome to Hangman!\nGuess the word letter by letter.\nYou have 5 chances to win!",
+            "  +---+\n  |   |\n      |\n      |\n      |\n      |\n=========",
+            "  +---+\n  |   |\n  O   |\n      |\n      |\n      |\n=========",
+            "  +---+\n  |   |\n  O   |\n  |   |\n      |\n      |\n=========",
+            "  +---+\n  |   |\n  O   |\n /|   |\n      |\n      |\n=========",
+            "  +---+\n  |   |\n  O   |\n /|\\  |\n      |\n      |\n=========",
+            "  +---+\n  |   |\n  O   |\n /|\\  |\n /    |\n      |\n=========",
+            "  +---+\n  |   |\n  O   |\n /|\\  |\n / \\  |\n      |\n========="
+        ];
+
+        function newGame() {
+            // Select random word
+            currentWord = words[Math.floor(Math.random() * words.length)];
+            guessedWord = Array(currentWord.length).fill('_');
+            guessedLetters = [];
+            chancesLeft = 5;
+            gameOver = false;
+
+            updateDisplay();
+            document.getElementById('letterInput').disabled = false;
+            document.getElementById('guessButton').disabled = false;
+            document.getElementById('message').innerHTML = '';
+            document.getElementById('letterInput').focus();
+        }
+
+        function updateDisplay() {
+            document.getElementById('wordDisplay').textContent = guessedWord.join(' ');
+            document.getElementById('chancesLeft').textContent = chancesLeft;
+            document.getElementById('guessedLetters').textContent =
+                guessedLetters.length > 0 ? guessedLetters.join(', ') : 'None';
+            document.getElementById('hangmanDisplay').textContent = hangmanStages[5 - chancesLeft];
+        }
+
+        function guessLetter() {
+            if (gameOver) return;
+
+            const input = document.getElementById('letterInput');
+            const letter = input.value.toUpperCase().trim();
+
+            // Validate input
+            if (!letter || letter.length !== 1 || !/[A-Z]/.test(letter)) {
+                alert('Please enter a single letter!');
+                input.focus();
+                return;
+            }
+
+            // Check if already guessed
+            if (guessedLetters.includes(letter)) {
+                alert('You already guessed that letter!');
+                input.value = '';
+                input.focus();
+                return;
+            }
+
+            // Add to guessed letters
+            guessedLetters.push(letter);
+
+            // Check if letter is in word
+            if (currentWord.includes(letter)) {
+                // Correct guess - reveal all instances of the letter
+                for (let i = 0; i < currentWord.length; i++) {
+                    if (currentWord[i] === letter) {
+                        guessedWord[i] = letter;
+                    }
+                }
+
+                // Check if word is complete
+                if (!guessedWord.includes('_')) {
+                    gameOver = true;
+                    document.getElementById('message').innerHTML =
+                        '<div class="message win">🎉 Congratulations! You won!</div>';
+                    document.getElementById('letterInput').disabled = true;
+                    document.getElementById('guessButton').disabled = true;
+                }
+            } else {
+                // Wrong guess
+                chancesLeft--;
+
+                if (chancesLeft === 0) {
+                    gameOver = true;
+                    document.getElementById('message').innerHTML =
+                        `<div class="message lose">💀 Game Over! The word was: ${currentWord}</div>`;
+                    document.getElementById('letterInput').disabled = true;
+                    document.getElementById('guessButton').disabled = true;
+                }
+            }
+
+            updateDisplay();
+            input.value = '';
+            if (!gameOver) input.focus();
+        }
+
+        // Allow Enter key to guess
+        document.getElementById('letterInput').addEventListener('keypress', function(e) {
+            if (e.key === 'Enter') {
+                guessLetter();
+            }
+        });
+
+        // Auto-uppercase input
+        document.getElementById('letterInput').addEventListener('input', function(e) {
+            e.target.value = e.target.value.toUpperCase();
+        });
+
+        // Start first game
+        newGame();
+    </script>
+<script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'96b028bdc6c17fe9',t:'MTc1NDUwMDM0Ny4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
